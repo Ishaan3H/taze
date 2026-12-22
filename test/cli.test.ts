@@ -128,7 +128,12 @@ it('exits with 1 for `--fail-on-error` when a dependency lookup fails', async ()
 })
 
 it('exits with 1 for `--fail-on-error --json` when a dependency lookup fails', async () => {
-  const proc = await runInFixture(unreachableRegistryFixture, ['--fail-on-error', '--json', '--force', '--no-retry'])
+  const proc = await runInFixture(unreachableRegistryFixture, [
+    '--fail-on-error',
+    '--json',
+    '--force',
+    '--no-retry',
+  ])
   expect(JSON.parse(proc.stdout)).toHaveProperty('packages')
   expect(proc.exitCode).toBe(1)
 })
@@ -137,4 +142,13 @@ it('exits with 0 for `--fail-on-error` when every lookup succeeds', async () => 
   const proc = await runInFixture(lockedFixture, ['--fail-on-error', 'latest', '-l'])
   expect(proc.stdout).toContain('@types/node')
   expect(proc.exitCode).toBe(0)
+})
+
+it('respects failOnError in config file', async () => {
+  const fixture = {
+    ...unreachableRegistryFixture,
+    'taze.config.json': JSON.stringify({ failOnError: true }),
+  }
+  const proc = await runInFixture(fixture, ['--force', '--no-retry'])
+  expect(proc.exitCode).toBe(1)
 })
