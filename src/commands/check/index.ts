@@ -163,9 +163,10 @@ export async function check(options: CheckOptions) {
     console.log()
   }
   else if (hasChanges) {
+    const cwd = options.cwd || undefined
     let packageManager: Agent | undefined
     if (!options.install && !options.update && !options.interactive && hasPackageManagerChanges) {
-      packageManager = await detect()
+      packageManager = await detect({ cwd })
 
       // Determine the most common package file type for the message
       const fileTypes = resolvePkgs
@@ -207,18 +208,18 @@ export async function check(options: CheckOptions) {
       console.log(c.magenta('installing...'))
       console.log()
 
-      await run(parseNi, [])
+      await run(parseNi, [], { cwd })
     }
 
     if (options.update) {
-      packageManager ||= await detect()
+      packageManager ||= await detect({ cwd })
       console.log(c.magenta('updating...'))
       console.log()
 
       await run(parseNup, [
         options.recursive && '-r',
         packageManager === 'pnpm' && '--no-save',
-      ].filter(Boolean) as string[])
+      ].filter(Boolean) as string[], { cwd })
     }
   }
 
