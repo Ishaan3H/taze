@@ -24,11 +24,11 @@ function getGitHubActionData(repo: string, requestTimeout?: number): Promise<Pac
  */
 export function getGitHubActionDiff(current: string, target: string): DiffType {
   if (!isValid(current)) {
-    const coerced = coerce(current)
+    const coerced = coerce(current, { includePrerelease: true })
     current = coerced ? normalize(coerced)! : current
   }
   if (!isValid(target)) {
-    const coerced = coerce(target)
+    const coerced = coerce(target, { includePrerelease: true })
     target = coerced ? normalize(coerced)! : target
   }
 

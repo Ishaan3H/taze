@@ -84,6 +84,16 @@ describe('version reference parsing', () => {
     expect(selectVersionTarget('22.14.0', versions, 'patch')).toMatchObject({ target: '22.14.1' })
     expect(selectVersionTarget('20.10.0', versions, 'major')).toMatchObject({ target: '24.0.0', resolvedVersion: 'v24.0.0' })
   })
+
+  it('selects prerelease targets by semver precedence', () => {
+    const versions = ['v25.0.0-rc.1', 'v25.0.0-rc.9', 'v25.0.0-rc.10']
+    expect(selectVersionTarget('v25.0.0-rc.1', versions, 'default'))
+      .toEqual({ target: 'v25.0.0-rc.10', resolvedVersion: 'v25.0.0-rc.10' })
+    expect(selectVersionTarget('25.0.0-rc.1', versions, 'default'))
+      .toEqual({ target: '25.0.0-rc.10', resolvedVersion: 'v25.0.0-rc.10' })
+    expect(selectVersionTarget('v25.0.0-rc.1', [...versions, 'v25.0.0'], 'default'))
+      .toEqual({ target: 'v25.0.0', resolvedVersion: 'v25.0.0' })
+  })
 })
 
 describe('node diff', () => {
@@ -92,6 +102,8 @@ describe('node diff', () => {
     expect(getNodeDiff('v20.10.0', 'v20.10.1')).toBe('patch')
     expect(getNodeDiff('20', '24')).toBe('major')
     expect(getNodeDiff('v20.10.0', 'v20.10.0')).toBeNull()
+    expect(getNodeDiff('v25.0.0-rc.1', 'v25.0.0-rc.10')).toBe('patch')
+    expect(getNodeDiff('v25.0.0-rc.1', 'v25.0.0')).toBe('patch')
   })
 })
 
@@ -152,6 +164,11 @@ describe('devEngines.runtime', () => {
   it('resolves a semver range within the current major by default, preserving the operator', async () => {
     const { packages } = await check(pkg({ name: 'node', version: '^20.0.0' }))
     expect(runtimeDep(packages)).toMatchObject({ name: 'node', currentVersion: '^20.0.0', targetVersion: '^20.20.2', update: true, diff: 'minor' })
+  })
+
+  it('updates a bare prerelease version to its stable release', async () => {
+    const { packages } = await check(pkg({ name: 'node', version: '24.0.0-rc.1' }))
+    expect(runtimeDep(packages)).toMatchObject({ currentVersion: '24.0.0-rc.1', targetVersion: '24.0.0', update: true, diff: 'patch' })
   })
 
   it('bumps to a newer major in major mode', async () => {

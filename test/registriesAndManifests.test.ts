@@ -38,6 +38,9 @@ describe('registries (package-type axis)', () => {
     // partial tags like `v4` are not valid semver; the gha registry coerces them
     expect(getGitHubActionDiff('v4', 'v5')).toBe('major')
     expect(getGitHubActionDiff('v4', 'v4')).toBe(null)
+    expect(getGitHubActionDiff('v2.0.0-rc.1', 'v2.0.0-rc.2')).toBe('patch')
+    expect(getGitHubActionDiff('v2-rc.1', 'v2-rc.2')).toBe('patch')
+    expect(getGitHubActionDiff('v2-rc.1', 'v2')).toBe('patch')
     // the shared/npm diff still works for full semver
     expect(getDiff('1.2.3', '1.3.0')).toBe('minor')
   })

@@ -22,8 +22,8 @@ function nodeMode(mode: RangeMode): RangeMode {
 
 /** Node references coerce cleanly to semver (`22` -> `22.0.0`, `>=20` -> `20.0.0`). */
 export function getNodeDiff(current: string, target: string): DiffType {
-  const coercedCurrent = coerce(current)
-  const coercedTarget = coerce(target)
+  const coercedCurrent = coerce(current, { includePrerelease: true })
+  const coercedTarget = coerce(target, { includePrerelease: true })
   return getDiff(coercedCurrent ? normalize(coercedCurrent)! : current, coercedTarget ? normalize(coercedTarget)! : target)
 }
 
@@ -100,7 +100,7 @@ async function resolveNodeVersion(
 
   dep.targetVersion = targetVersion
   dep.targetVersionTime = resolved ? pkgData.time?.[resolved] : undefined
-  const coercedCurrentVersion = coerce(raw.currentVersion)
+  const coercedCurrentVersion = coerce(raw.currentVersion, { includePrerelease: true })
   dep.currentVersionTime = pkgData.time?.[`v${coercedCurrentVersion ? normalize(coercedCurrentVersion) : raw.currentVersion}`]
   dep.diff = getNodeDiff(raw.currentVersion, targetVersion)
   dep.update = dep.diff !== null && dep.diff !== 'error'

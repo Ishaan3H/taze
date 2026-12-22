@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import process from 'node:process'
 import { createDebug } from 'obug'
 import { fetch as ofetch } from 'ofetch'
+import { coerce, comparePrerelease } from 'verkit'
 
 const debug = createDebug('taze:github')
 
@@ -122,6 +123,15 @@ function compareParsed(a: ParsedTag, b: ParsedTag): number {
   // stable releases sort after their prereleases
   if (a.prerelease !== b.prerelease)
     return a.prerelease ? -1 : 1
+  if (a.prerelease) {
+    const pa = coerce(a.raw, { includePrerelease: true })
+    const pb = coerce(b.raw, { includePrerelease: true })
+    if (pa?.prerelease && pb?.prerelease) {
+      const pre = comparePrerelease(pa, pb)
+      if (pre)
+        return pre
+    }
+  }
   return a.raw.localeCompare(b.raw)
 }
 
@@ -225,7 +235,7 @@ export function selectTarget(
     if (options.reject?.(t))
       return false
     // must be strictly newer than the current ref
-    if (compareParsed(t, { ...current, prerelease: false, raw: current.raw }) <= 0)
+    if (compareParsed(t, current) <= 0)
       return false
 
     switch (mode) {
@@ -245,16 +255,14 @@ export function selectTarget(
   candidates.sort(compareParsed)
   const best = candidates[candidates.length - 1]
 
-  const prec = Math.min(current.segments, 3)
-  const desired = prec === 1
-    ? `v${best.major}`
-    : prec === 2
-      ? `v${best.major}.${best.minor}`
-      : `v${best.major}.${best.minor}.${best.patch}`
-
   // prefer a moving tag matching the current granularity if it actually exists,
   // otherwise fall back to the concrete tag we resolved
-  const tag = known.has(desired) ? desired : best.raw
+  const desired = current.segments === 1
+    ? `v${best.major}`
+    : current.segments === 2
+      ? `v${best.major}.${best.minor}`
+      : undefined
+  const tag = desired && known.has(desired) ? desired : best.raw
   return { tag, resolvedTag: best.raw }
 }
 
