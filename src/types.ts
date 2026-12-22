@@ -196,6 +196,12 @@ export interface CommonOptions {
   exclude?: string | string[]
   loglevel?: LogLevel
   failOnOutdated?: boolean
+  /**
+   * Exit with code 1 if any dependency fails to be looked up
+   *
+   * @default false
+   */
+  failOnError?: boolean
   silent?: boolean
   /**
    * Fields in package.json to be checked

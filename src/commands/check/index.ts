@@ -13,7 +13,7 @@ import { CheckPackages } from '../../api/check'
 import { createMultiProgressBar } from '../../log'
 import { writePackage } from '../../manifests'
 import { promptInteractive } from './interactive'
-import { outputErr, outputJson, renderPackages } from './render'
+import { hasLookupErrors, outputErr, outputJson, renderPackages } from './render'
 
 export async function check(options: CheckOptions) {
   let exitCode = 0
@@ -51,6 +51,9 @@ export async function check(options: CheckOptions) {
     },
   })
   resolvePkgs = packages
+
+  if (options.failOnError && hasLookupErrors(resolvePkgs))
+    exitCode = 1
 
   bars?.stop()
 

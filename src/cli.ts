@@ -18,6 +18,7 @@ const command = cli
   .option('--cwd, -C <cwd>', 'specify the current working directory')
   .option('--loglevel <level>', `log level (${LOG_LEVELS.join('|')})`)
   .option('--fail-on-outdated', 'exit with code 1 if outdated dependencies are found')
+  .option('--fail-on-error', 'exit with code 1 if any dependency fails to be looked up')
   .option('--silent, -s', 'complete silent')
   .option('--recursive, -r', 'recursively search for package.json in subdirectories')
   .option('--force, -f', 'force fetching from server, bypass cache')

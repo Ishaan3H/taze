@@ -14,7 +14,7 @@ import { readJSON } from '../../manifests/json'
 import { parseAliasedPackage, resolvePackage } from '../../registries'
 import { createDependenciesFilter } from '../../utils/dependenciesFilter'
 import { promptInteractive } from './interactive'
-import { outputErr, outputJson, renderPackages } from './render'
+import { hasLookupErrors, outputErr, outputJson, renderPackages } from './render'
 
 interface NpmOut {
   dependencies: {
@@ -66,6 +66,9 @@ export async function checkGlobal(options: CheckOptions) {
   bars?.stop()
 
   resolvePkgs = pkgs
+
+  if (options.failOnError && hasLookupErrors(resolvePkgs))
+    exitCode = 1
 
   // In JSON mode we only report the resolved update info. `interactive` is
   // ignored and no tables, tips, or install steps are printed.

@@ -187,6 +187,11 @@ export function renderChanges(
   }
 }
 
+/** Whether any lookup failed. An invalid range is not a failed lookup, and is not reported either. */
+export function hasLookupErrors(pkgs: PackageMeta[]) {
+  return pkgs.some(pkg => pkg.resolved.some(dep => dep.resolveError != null && dep.resolveError !== 'invalid_range'))
+}
+
 function renderResolveError(dep: ResolvedDepChange) {
   const lines: string[] = []
 
