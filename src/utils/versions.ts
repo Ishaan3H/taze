@@ -13,13 +13,14 @@ export function getVersionRangePrefix(v: string) {
     if (ver.startsWith(leading))
       return leading
   }
-  if (ver.includes('x')) {
+  if (/[x*]/i.test(ver)) {
     const parts = ver.split('.')
-    if (parts[0] === 'x')
+    const isWildcard = (part?: string) => part === 'x' || part === 'X' || part === '*'
+    if (isWildcard(parts[0]))
       return '*'
-    if (parts[1] === 'x')
+    if (isWildcard(parts[1]))
       return '^'
-    if (parts[2] === 'x')
+    if (isWildcard(parts[2]))
       return '~'
   }
   if (+ver[0] < 10)
@@ -55,7 +56,23 @@ function applyVersionRangePrefix(version: string | null, prefix: string | null) 
   return prefix + version
 }
 
+// A lower bound followed by an upper bound, like `>=6.0.0 <7.0.0`
+const BOUNDED_RANGE_RE = /^(>=|>)\s*\S+\s+(<=?\s*\S+)$/
+
 export function getPrefixedVersion(current: string, target: string) {
+  const boundedMatch = current.trim().match(BOUNDED_RANGE_RE)
+  if (boundedMatch) {
+    const [, lowerOp, upperBound] = boundedMatch
+    const normalizedUpper = upperBound.replace(/\s+/g, '')
+    if (satisfies(target, normalizedUpper, { includePrerelease: true })) {
+      const candidate = `${lowerOp}${target} ${normalizedUpper}`
+      if (findMinimumForRange(candidate))
+        return candidate
+      if (lowerOp === '>')
+        return `>=${target} ${normalizedUpper}`
+    }
+  }
+
   const prefix = getVersionRangePrefix(current)
   return applyVersionRangePrefix(
     target,
