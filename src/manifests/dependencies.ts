@@ -1,4 +1,5 @@
 import type { DepType, PackageType, RawDep, ResolvedDepChange } from '../types'
+import { isOverridesSource, parseOverrideKey } from '../utils/package'
 
 interface FlattenPkgData { [key: string]: { version: string, parents: string[] } }
 
@@ -44,6 +45,7 @@ export function parseDependency({
   shouldUpdate,
   parents,
   hexHash,
+  overrideKey,
 }: {
   name: string
   version: string
@@ -52,12 +54,18 @@ export function parseDependency({
   shouldUpdate: (name: string) => boolean
   parents?: string[]
   hexHash?: string
+  overrideKey?: boolean
 }): RawDep {
   // Route `jsr:` specifiers (e.g. `"@std/cli": "jsr:^1.0.0"`) to the jsr
   // registry. Other specifiers default to npm. An explicit `packageType`
   // (e.g. from the GitHub Actions manifest) always wins.
   const resolvedPackageType: PackageType = packageType
     ?? (version.startsWith('jsr:') ? 'jsr' : 'npm')
+  // Overrides keys are not package names. `update` is decided by the include /
+  // exclude filters, so it has to see the package the key points at.
+  const packageName = overrideKey || isOverridesSource(type)
+    ? parseOverrideKey(name).name
+    : name
   const dep: RawDep = {
     name,
     currentVersion: version,
@@ -65,10 +73,13 @@ export function parseDependency({
     source: type,
     packageType: resolvedPackageType,
     // when `updated` marked to `false`, it will be bypassed on resolving
-    update: shouldUpdate(name),
+    update: shouldUpdate(packageName),
   }
   if (hexHash) {
     dep.hexHash = hexHash
+  }
+  if (overrideKey) {
+    dep.overrideKey = true
   }
   return dep
 }
