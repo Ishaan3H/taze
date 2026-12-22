@@ -105,3 +105,50 @@ it('does not let `--node-version` swallow the mode positional', async () => {
   expect(proc.stdout).toContain('.node-version')
   expect(proc.stdout).toContain('major')
 })
+
+const unreachableRegistryFixture = {
+  'package.json': JSON.stringify({
+    name: 'unreachable-registry',
+    private: true,
+    dependencies: { 'taze-unreachable-dep': '^1.0.0' },
+  }),
+  '.npmrc': 'registry=http://127.0.0.1:9/\n',
+}
+
+it('exits with 0 by default when a dependency lookup fails', async () => {
+  const proc = await runInFixture(unreachableRegistryFixture, ['--force', '--no-retry'])
+  expect(proc.stderr).toContain('taze-unreachable-dep')
+  expect(proc.exitCode).toBe(0)
+})
+
+it('exits with 1 for `--fail-on-error` when a dependency lookup fails', async () => {
+  const proc = await runInFixture(unreachableRegistryFixture, ['--fail-on-error', '--force', '--no-retry'])
+  expect(proc.stderr).toContain('taze-unreachable-dep')
+  expect(proc.exitCode).toBe(1)
+})
+
+it('exits with 1 for `--fail-on-error --json` when a dependency lookup fails', async () => {
+  const proc = await runInFixture(unreachableRegistryFixture, [
+    '--fail-on-error',
+    '--json',
+    '--force',
+    '--no-retry',
+  ])
+  expect(JSON.parse(proc.stdout)).toHaveProperty('packages')
+  expect(proc.exitCode).toBe(1)
+})
+
+it('exits with 0 for `--fail-on-error` when every lookup succeeds', async () => {
+  const proc = await runInFixture(lockedFixture, ['--fail-on-error', 'latest', '-l'])
+  expect(proc.stdout).toContain('@types/node')
+  expect(proc.exitCode).toBe(0)
+})
+
+it('respects failOnError in config file', async () => {
+  const fixture = {
+    ...unreachableRegistryFixture,
+    'taze.config.json': JSON.stringify({ failOnError: true }),
+  }
+  const proc = await runInFixture(fixture, ['--force', '--no-retry'])
+  expect(proc.exitCode).toBe(1)
+})

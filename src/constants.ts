@@ -41,6 +41,7 @@ const DEFAULT_COMMON_OPTIONS: CommonOptions = {
   cwd: '',
   loglevel: 'info',
   failOnOutdated: false,
+  failOnError: false,
   silent: false,
   recursive: false,
   force: false,

@@ -9,7 +9,7 @@ import c from 'ansis'
 import { builtinAddons } from '../../addons'
 import { CheckPackages } from '../../api/check'
 import { writePackage } from '../../manifests'
-import { outputErr, outputJson, renderPackages } from './render'
+import { hasLookupErrors, outputErr, outputJson, renderPackages } from './render'
 
 export async function check(options: CheckOptions) {
   let exitCode = 0
@@ -57,6 +57,9 @@ export async function check(options: CheckOptions) {
     },
   })
   resolvePkgs = packages
+
+  if (options.failOnError && hasLookupErrors(resolvePkgs))
+    exitCode = 1
 
   bars?.stop()
 

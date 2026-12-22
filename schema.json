@@ -57,6 +57,11 @@
       "description": "Exit with code 1 if outdated dependencies are found.",
       "default": false
     },
+    "failOnError": {
+      "type": "boolean",
+      "description": "Exit with code 1 if any dependency fails to be looked up.",
+      "default": false
+    },
     "silent": {
       "type": "boolean",
       "description": "Disable all output. Equivalent to setting `loglevel` to `\"silent\"`.",

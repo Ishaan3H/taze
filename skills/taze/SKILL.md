@@ -38,6 +38,7 @@ Use `taze` to find and apply dependency updates. Always pass `--json` when check
 - `--include a,b` / `--exclude a,b`: filter by name (comma-separated, regex like `/react/` supported). `--exclude typescript@7` blocks only that range.
 - `-l`: include locked (unprefixed) versions.
 - `--fail-on-outdated`: exit code 1 when updates exist (CI).
+- `--fail-on-error`: exit code 1 when a dependency can't be looked up, e.g. the registry is unreachable (CI).
 - `-g`: check globally installed packages.
 
 Also covers GitHub Actions in `.github/workflows` and the Node.js version in `.nvmrc` / `.node-version`.
