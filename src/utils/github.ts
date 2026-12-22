@@ -1,8 +1,7 @@
 import type { CommonOptions, GitHubActionsOptions, GitHubActionStyle, RangeMode } from '../types'
-import { spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import process from 'node:process'
 import { createDebug } from 'obug'
-import { fetch as ofetch } from 'ofetch'
 import { coerce, comparePrerelease } from 'verkit'
 
 const debug = createDebug('taze:github')
@@ -44,49 +43,57 @@ export interface GitHubActionTags {
   error?: string
 }
 
-let ghCliToken: string | undefined
-let ghCliTokenResolved = false
+let ghCliTokenPromise: Promise<string | undefined> | undefined
 
 /**
  * Resolve a token from the `gh` CLI (`gh auth token`) as a fallback when no
- * environment token is set. The result is cached (including a negative result)
- * so `gh` is spawned at most once per process.
+ * environment token is set. The lookup is cached (including negative results
+ * and concurrent callers) so `gh` is spawned at most once per process without
+ * blocking the event loop.
  */
-function resolveGhCliToken(): string | undefined {
-  if (ghCliTokenResolved)
-    return ghCliToken
+function resolveGhCliToken(): Promise<string | undefined> {
+  if (ghCliTokenPromise)
+    return ghCliTokenPromise
 
-  ghCliTokenResolved = true
-  try {
-    const result = spawnSync('gh', ['auth', 'token'], {
-      encoding: 'utf-8',
-      timeout: 5000,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
-    const token = result.status === 0 ? result.stdout?.trim() : undefined
-    if (token) {
-      debug('using token resolved from the gh CLI')
-      ghCliToken = token
+  ghCliTokenPromise = new Promise<string | undefined>((resolve) => {
+    try {
+      execFile('gh', ['auth', 'token'], {
+        encoding: 'utf-8',
+        timeout: 5000,
+      }, (error, stdout) => {
+        if (error) {
+          resolve(undefined)
+          return
+        }
+        const token = stdout?.trim()
+        if (token) {
+          debug('using token resolved from the gh CLI')
+          resolve(token)
+          return
+        }
+        resolve(undefined)
+      })
     }
-  }
-  catch {
-    // `gh` not installed or failed — fall back to unauthenticated requests
-  }
+    catch {
+      // `gh` not installed or failed — fall back to unauthenticated requests
+      resolve(undefined)
+    }
+  })
 
-  return ghCliToken
+  return ghCliTokenPromise
 }
 
-export function getGitHubToken(): string | undefined {
-  return process.env.GITHUB_TOKEN || process.env.GH_TOKEN || resolveGhCliToken()
+export async function getGitHubToken(): Promise<string | undefined> {
+  return process.env.GITHUB_TOKEN || process.env.GH_TOKEN || await resolveGhCliToken()
 }
 
-function githubHeaders(): Record<string, string> {
+async function githubHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'accept': 'application/vnd.github+json',
     'user-agent': USER_AGENT,
     'x-github-api-version': '2022-11-28',
   }
-  const token = getGitHubToken()
+  const token = await getGitHubToken()
   if (token)
     headers.authorization = `Bearer ${token}`
   return headers
@@ -102,7 +109,11 @@ export function parseVersionTag(tag: string): ParsedTag | null {
   if (!match)
     return null
 
-  const segments = match[3] != null ? 3 : match[2] != null ? 2 : 1
+  const segments = match[3] != null
+    ? 3
+    : match[2] != null
+      ? 2
+      : 1
   return {
     raw: tag,
     major: Number(match[1]),
@@ -121,8 +132,11 @@ function compareParsed(a: ParsedTag, b: ParsedTag): number {
   if (a.patch !== b.patch)
     return a.patch - b.patch
   // stable releases sort after their prereleases
-  if (a.prerelease !== b.prerelease)
-    return a.prerelease ? -1 : 1
+  if (a.prerelease !== b.prerelease) {
+    return a.prerelease
+      ? -1
+      : 1
+  }
   if (a.prerelease) {
     const pa = coerce(a.raw, { includePrerelease: true })
     const pb = coerce(b.raw, { includePrerelease: true })
@@ -161,17 +175,31 @@ export function parseUses(uses: string, comment?: string | null): ParsedUses | n
     return null
 
   const repo = `${segments[0]}/${segments[1]}`
-  const subpath = segments.length > 2 ? `/${segments.slice(2).join('/')}` : ''
+  const subpath = segments.length > 2
+    ? `/${segments.slice(2).join('/')}`
+    : ''
 
   if (SHA_RE.test(ref)) {
     const tag = extractVersionFromComment(comment)
     if (!tag)
       return null
-    return { repo, subpath, tag, style: 'sha', sha: ref }
+    return {
+      repo,
+      subpath,
+      tag,
+      style: 'sha',
+      sha: ref,
+    }
   }
 
-  if (parseVersionTag(ref))
-    return { repo, subpath, tag: ref, style: 'tag' }
+  if (parseVersionTag(ref)) {
+    return {
+      repo,
+      subpath,
+      tag: ref,
+      style: 'tag',
+    }
+  }
 
   // branch refs and non-`v` tags are intentionally skipped
   return null
@@ -262,7 +290,9 @@ export function selectTarget(
     : current.segments === 2
       ? `v${best.major}.${best.minor}`
       : undefined
-  const tag = desired && known.has(desired) ? desired : best.raw
+  const tag = desired && known.has(desired)
+    ? desired
+    : best.raw
   return { tag, resolvedTag: best.raw }
 }
 
@@ -271,12 +301,15 @@ export async function fetchActionTags(repo: string, requestTimeout?: number): Pr
   const parsed: ParsedTag[] = []
 
   try {
+    const headers = await githubHeaders()
     for (let page = 1; page <= MAX_TAG_PAGES; page++) {
       const url = `${GITHUB_API}/repos/${repo}/tags?per_page=100&page=${page}`
       debug(`fetching ${url}`)
-      const res = await ofetch(url, {
-        headers: githubHeaders(),
-        signal: requestTimeout ? AbortSignal.timeout(requestTimeout) : undefined,
+      const res = await globalThis.fetch(url, {
+        headers,
+        signal: requestTimeout
+          ? AbortSignal.timeout(requestTimeout)
+          : undefined,
       })
 
       if (!res.ok) {
@@ -318,9 +351,11 @@ export async function fetchActionTags(repo: string, requestTimeout?: number): Pr
 export async function fetchCommitDate(repo: string, sha: string, requestTimeout?: number): Promise<string | undefined> {
   try {
     const url = `${GITHUB_API}/repos/${repo}/commits/${sha}`
-    const res = await ofetch(url, {
-      headers: githubHeaders(),
-      signal: requestTimeout ? AbortSignal.timeout(requestTimeout) : undefined,
+    const res = await globalThis.fetch(url, {
+      headers: await githubHeaders(),
+      signal: requestTimeout
+        ? AbortSignal.timeout(requestTimeout)
+        : undefined,
     })
     if (!res.ok)
       return undefined

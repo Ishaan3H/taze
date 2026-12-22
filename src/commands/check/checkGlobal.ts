@@ -55,7 +55,9 @@ export async function checkGlobal(options: CheckOptions) {
     ? null
     : createMultiProgressBar()
   await Promise.all(pkgs.map(async (pkg) => {
-    const depBar = bars?.create(pkg.deps.length, 0, { type: c.green(pkg.agent) })
+    const depBar = bars?.create(pkg.deps.length, 0, {
+      type: c.green(pkg.agent),
+    })
     await resolvePackage(
       pkg,
       options,
@@ -144,7 +146,12 @@ async function loadGlobalPnpmPackage(options: CheckOptions): Promise<GlobalPacka
   let pnpmStdout
 
   try {
-    pnpmStdout = (await exec('pnpm', ['ls', '--global', '--depth=0', '--json'], { throwOnError: true })).stdout
+    pnpmStdout = (await exec('pnpm', [
+      'ls',
+      '--global',
+      '--depth=0',
+      '--json',
+    ], { throwOnError: true })).stdout
   }
   catch {
     return []
@@ -192,9 +199,16 @@ export async function loadGlobalBunPackage(options: CheckOptions): Promise<Globa
 
   // `--dev|--optional|--peer` only decide which field records the package, so
   // every section is installable; optional entries override same-named ones.
-  const specs = { ...manifest.devDependencies, ...manifest.peerDependencies, ...manifest.dependencies, ...manifest.optionalDependencies }
+  const specs = {
+    ...manifest.devDependencies,
+    ...manifest.peerDependencies,
+    ...manifest.dependencies,
+    ...manifest.optionalDependencies,
+  }
   const deps = await Promise.all(Object.entries(specs).map(async ([name, spec]) => {
-    const alias = spec.startsWith('npm:') ? parseAliasedPackage(spec) : undefined
+    const alias = spec.startsWith('npm:')
+      ? parseAliasedPackage(spec)
+      : undefined
     // Whatever is installed outranks the manifest, whose range can lag behind it
     // and whose alias target can be shadowed by a duplicate declaration. Only
     // semver ranges qualify: URLs, git refs, local paths, dist-tags and other
@@ -208,21 +222,28 @@ export async function loadGlobalBunPackage(options: CheckOptions): Promise<Globa
         ? `npm:${installed.name || alias.name}@^${installed.version}`
         : `^${installed.version}`
       : spec
-    return parseDependency({ name, version: currentVersion, type: 'dependencies', shouldUpdate: filter })
+    return parseDependency({
+      name,
+      version: currentVersion,
+      type: 'dependencies',
+      shouldUpdate: filter,
+    })
   }))
 
-  return [{
-    agent: 'bun',
-    type: 'global',
-    private: true,
-    resolved: [],
-    raw: null,
-    version: '',
-    filepath,
-    relative: '',
-    deps,
-    name: c.red`bun` + c.gray.dim` (global) ` + c.gray.dim(dir),
-  }]
+  return [
+    {
+      agent: 'bun',
+      type: 'global',
+      private: true,
+      resolved: [],
+      raw: null,
+      version: '',
+      filepath,
+      relative: '',
+      deps,
+      name: c.red`bun` + c.gray.dim` (global) ` + c.gray.dim(dir),
+    },
+  ]
 }
 
 async function loadGlobalNpmPackage(options: CheckOptions): Promise<GlobalPackageMeta[]> {
@@ -230,7 +251,12 @@ async function loadGlobalNpmPackage(options: CheckOptions): Promise<GlobalPackag
 
   try {
     // npm may not be installed at all, e.g. on a bun-only machine
-    npmStdout = (await exec('npm', ['ls', '--global', '--depth=0', '--json'], { throwOnError: true })).stdout
+    npmStdout = (await exec('npm', [
+      'ls',
+      '--global',
+      '--depth=0',
+      '--json',
+    ], { throwOnError: true })).stdout
   }
   catch {
     return []
@@ -251,18 +277,20 @@ async function loadGlobalNpmPackage(options: CheckOptions): Promise<GlobalPackag
       }))
   }
 
-  return [{
-    agent: 'npm',
-    private: true,
-    type: 'global',
-    resolved: [],
-    raw: null,
-    version: '',
-    filepath: '',
-    relative: '',
-    deps,
-    name: c.red`npm` + c.gray.dim` (global)`,
-  }]
+  return [
+    {
+      agent: 'npm',
+      private: true,
+      type: 'global',
+      resolved: [],
+      raw: null,
+      version: '',
+      filepath: '',
+      relative: '',
+      deps,
+      name: c.red`npm` + c.gray.dim` (global)`,
+    },
+  ]
 }
 
 async function installPkg(pkg: GlobalPackageMeta) {

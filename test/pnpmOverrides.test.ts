@@ -18,21 +18,38 @@ vi.mock('node:fs/promises', async importActual => ({
 
 // `resolveDependency` fetches package metadata over the network. Mock it so
 // this suite stays deterministic.
-const { fetchPackageMock } = vi.hoisted(() => ({
+const { fetchPackageMock, fetchPackagesBatchMock } = vi.hoisted(() => ({
   fetchPackageMock: vi.fn(),
+  fetchPackagesBatchMock: vi.fn(),
 }))
 
 vi.mock('../src/utils/packument.ts', async importActual => ({
   ...await importActual<typeof import('../src/utils/packument')>(),
   fetchPackage: fetchPackageMock,
+  fetchPackagesBatch: fetchPackagesBatchMock,
 }))
 
 const packageData: Record<string, PackageData> = {
-  'vue': { tags: { latest: '3.5.0' }, versions: ['3.4.0', '3.5.0'] },
-  'react': { tags: { latest: '19.0.0' }, versions: ['18.0.0', '19.0.0'] },
-  '@types/node': { tags: { latest: '24.0.0' }, versions: ['22.0.0', '24.0.0'] },
-  'esbuild': { tags: { latest: '0.21.0' }, versions: ['0.20.0', '0.21.0'] },
-  'stylelint': { tags: { latest: '17.0.0' }, versions: ['16.0.0', '17.0.0'] },
+  'vue': {
+    tags: { latest: '3.5.0' },
+    versions: ['3.4.0', '3.5.0'],
+  },
+  'react': {
+    tags: { latest: '19.0.0' },
+    versions: ['18.0.0', '19.0.0'],
+  },
+  '@types/node': {
+    tags: { latest: '24.0.0' },
+    versions: ['22.0.0', '24.0.0'],
+  },
+  'esbuild': {
+    tags: { latest: '0.21.0' },
+    versions: ['0.20.0', '0.21.0'],
+  },
+  'stylelint': {
+    tags: { latest: '17.0.0' },
+    versions: ['16.0.0', '17.0.0'],
+  },
 }
 
 fetchPackageMock.mockImplementation(async (spec: string) => {
@@ -40,6 +57,10 @@ fetchPackageMock.mockImplementation(async (spec: string) => {
   if (data)
     return data
   throw new Error(`No mock registered for package "${spec}"`)
+})
+
+fetchPackagesBatchMock.mockImplementation(async (specs: string[]) => {
+  return new Map(await Promise.all(specs.map(async spec => [spec, await fetchPackageMock(spec)] as const)))
 })
 
 it('resolves the target package of every pnpm-workspace.yaml overrides key', async () => {
@@ -54,11 +75,14 @@ it('resolves the target package of every pnpm-workspace.yaml overrides key', asy
   const overrides = packages.find(p => p.name === 'pnpm-workspace:overrides') as PnpmWorkspaceMeta
 
   expect(
-    Object.fromEntries(overrides.resolved.map(dep => [dep.name, {
-      targetVersion: dep.targetVersion,
-      update: dep.update,
-      resolveError: dep.resolveError,
-    }])),
+    Object.fromEntries(overrides.resolved.map(dep => [
+      dep.name,
+      {
+        targetVersion: dep.targetVersion,
+        update: dep.update,
+        resolveError: dep.resolveError,
+      },
+    ])),
   ).toStrictEqual({
     'react:peer': { targetVersion: '^18.0.0', update: false, resolveError: undefined },
     '@types/node:prod': { targetVersion: '^24.0.0', update: true, resolveError: undefined },
@@ -100,7 +124,10 @@ it('applies dependency filters to the package an overrides key points at', async
   const overrides = packages.find(p => p.name === 'pnpm-workspace:overrides') as PnpmWorkspaceMeta
 
   expect(
-    Object.fromEntries(overrides.resolved.map(dep => [dep.name, [dep.update, dep.targetVersion]])),
+    Object.fromEntries(overrides.resolved.map(dep => [
+      dep.name,
+      [dep.update, dep.targetVersion],
+    ])),
   ).toStrictEqual({
     'react:peer': [false, '^18.0.0'],
     '@types/node:prod': [true, '^24.0.0'],
@@ -127,8 +154,20 @@ overrides:
     context,
     deps: [],
     resolved: [
-      { name: 'react:peer', currentVersion: '^18.0.0', targetVersion: '^19.0.0', source: 'pnpm-workspace', update: true },
-      { name: 'vite@5>esbuild:optional', currentVersion: '^0.20.0', targetVersion: '^0.21.0', source: 'pnpm-workspace', update: true },
+      {
+        name: 'react:peer',
+        currentVersion: '^18.0.0',
+        targetVersion: '^19.0.0',
+        source: 'pnpm-workspace',
+        update: true,
+      },
+      {
+        name: 'vite@5>esbuild:optional',
+        currentVersion: '^0.20.0',
+        targetVersion: '^0.21.0',
+        source: 'pnpm-workspace',
+        update: true,
+      },
     ],
   } as unknown as PnpmWorkspaceMeta
 

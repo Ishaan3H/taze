@@ -5,7 +5,6 @@ import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import process from 'node:process'
 import { join, resolve } from 'pathe'
-import { parsePnpmWorkspaceYaml } from 'pnpm-workspace-yaml'
 import { dumpDependencies, parseDependency } from '../dependencies'
 
 async function loadYarnWorkspace(
@@ -14,7 +13,10 @@ async function loadYarnWorkspace(
   shouldUpdate: (name: string) => boolean,
 ): Promise<YarnWorkspaceMeta[]> {
   const filepath = resolve(options.cwd ?? '', relative)
-  const rawText = await readFile(filepath, 'utf-8')
+  const [rawText, { parsePnpmWorkspaceYaml }] = await Promise.all([
+    readFile(filepath, 'utf-8'),
+    import('pnpm-workspace-yaml'),
+  ])
   const context = parsePnpmWorkspaceYaml(rawText)
   const raw = context.getDocument().toJSON()
 
@@ -22,7 +24,12 @@ async function loadYarnWorkspace(
 
   function createYarnWorkspaceEntry(name: string, map: Record<string, string>): YarnWorkspaceMeta {
     const deps: RawDep[] = Object.entries(map)
-      .map(([pkg, version]) => parseDependency({ name: pkg, version, type: 'yarn-workspace', shouldUpdate }))
+      .map(([pkg, version]) => parseDependency({
+        name: pkg,
+        version,
+        type: 'yarn-workspace',
+        shouldUpdate,
+      }))
 
     return {
       name,
@@ -93,7 +100,9 @@ export const yarnWorkspaceManifest: Manifest = {
   match: filepath => filepath.endsWith('.yarnrc.yml'),
   async discover(options) {
     const cwd = resolve(options.cwd || process.cwd())
-    return existsSync(join(cwd, '.yarnrc.yml')) ? ['.yarnrc.yml'] : []
+    return existsSync(join(cwd, '.yarnrc.yml'))
+      ? ['.yarnrc.yml']
+      : []
   },
   load: loadYarnWorkspace,
   write: (pkg, options) => writeYarnWorkspace(pkg as YarnWorkspaceMeta, options),
