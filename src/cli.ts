@@ -69,17 +69,6 @@ const command = cli
       process.exit(1)
     }
 
-    // cac fills in `true` for negated options (`--no-*`) even when the flag is
-    // absent from the command line; drop those implicit values so they don't
-    // override config file settings.
-    for (const option of command.options.filter(o => o.negated)) {
-      const positiveName = option.rawName.replace(/^--no-/, '--')
-      const passed = cli.rawArgs.some(arg =>
-        arg === option.rawName || arg === positiveName || arg.startsWith(`${positiveName}=`))
-      if (!passed)
-        delete options[option.name as keyof CliOptions]
-    }
-
     const resolved = await resolveConfig(options)
 
     let exitCode
@@ -90,6 +79,22 @@ const command = cli
 
     process.exit(exitCode)
   })
+
+// cac/mri only marks camelCase option names as boolean, so kebab-case flags
+// like `--include-locked latest` swallow the following positional mode (#187).
+// Register raw kebab-case names on boolean options so mri treats them as
+// booleans directly, and ignore implicit `--no-*` defaults so absent negated
+// flags don't override config files or populate kebab-case keys.
+command.ignoreOptionDefaultValue()
+for (const option of command.options) {
+  if (!option.isBoolean)
+    continue
+  for (const raw of option.rawName.split(',')) {
+    const name = raw.trim().replace(/^-{1,2}(?:no-)?/, '')
+    if (name.includes('-') && !option.names.includes(name))
+      option.names.push(name)
+  }
+}
 
 cli.help()
 cli.version(pkgJson.version)
