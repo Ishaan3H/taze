@@ -22,8 +22,10 @@ export async function promptInteractive(pkgs: PackageMeta[], options: CheckOptio
 
   pkgs.forEach((pkg) => {
     pkg.resolved.forEach((dep) => {
-      if (dep.update && !dep.provenanceDowngraded) {
-        checked.add(dep)
+      if (dep.update) {
+        // Keep a provenance downgrade unchecked, with its warning
+        if (!dep.provenanceDowngraded)
+          checked.add(dep)
       }
       else if (dep.latestVersionAvailable) {
         // Set `update` flag to true to render option in the list,

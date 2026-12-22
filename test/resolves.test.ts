@@ -465,6 +465,46 @@ it('marks trusted publisher provenance downgrade', () => {
   expect(dep.provenanceDowngraded).toBe(true)
 })
 
+it('marks provenance downgrade for range specifiers', () => {
+  const dep: ResolvedDepChange = {
+    name: 'trusted-publisher-package',
+    currentVersion: '^1.0.0',
+    source: 'dependencies',
+    update: true,
+    targetVersion: '^1.0.0',
+    diff: null,
+    provenanceDowngraded: false,
+    pkgData: {
+      tags: {
+        latest: '1.1.0',
+      },
+      versions: ['1.0.0', '1.1.0'],
+      provenance: {
+        '1.0.0': 'trustedPublisher',
+      },
+    },
+  }
+
+  updateTargetVersion(dep, '1.1.0')
+
+  expect(dep.targetVersion).toBe('^1.1.0')
+  expect(dep.currentProvenance).toBe('trustedPublisher')
+  expect(dep.targetProvenance).toBe(undefined)
+  expect(dep.provenanceDowngraded).toBe(true)
+
+  dep.pkgData.provenance!['1.1.0'] = 'trustedPublisher'
+  updateTargetVersion(dep, '1.1.0')
+
+  expect(dep.targetProvenance).toBe('trustedPublisher')
+  expect(dep.provenanceDowngraded).toBe(false)
+
+  updateTargetVersion(dep, 'not-a-semver')
+
+  expect(dep.diff).toBe('error')
+  expect(dep.update).toBe(false)
+  expect(dep.provenanceDowngraded).toBe(false)
+})
+
 it('getDiff', () => {
   // normal
   expect(getDiff('1.2.3', '1.2.3')).toBe(null)

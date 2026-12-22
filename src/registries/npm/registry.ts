@@ -420,11 +420,7 @@ export function updateTargetVersion(
 
   dep.targetVersion = getPrefixedVersion(dep.currentVersion, version) || dep.currentVersion
   dep.targetVersionTime = dep.pkgData.time?.[version]
-  dep.currentProvenance = dep.pkgData.provenance?.[dep.currentVersion]
-  dep.targetProvenance = dep.pkgData.provenance?.[dep.targetVersion]
-  dep.provenanceDowngraded
-    = !!(dep.currentProvenance && !dep.targetProvenance) // trusted -> none, provenance -> none
-      || (dep.currentProvenance === 'trustedPublisher' && dep.targetProvenance === true) // trusted -> provenance
+  dep.targetProvenance = dep.pkgData.provenance?.[version]
 
   try {
     const current = getNormalizedMinForRange(dep.currentVersion)
@@ -433,8 +429,12 @@ export function updateTargetVersion(
       throw new Error('invalid_range')
 
     dep.currentVersionTime = dep.pkgData.time?.[current]
+    dep.currentProvenance = dep.pkgData.provenance?.[current]
     dep.diff = getDiffCached(current, target)
     dep.update = dep.diff !== null && isLessThan(current, target)
+    dep.provenanceDowngraded
+      = !!(dep.currentProvenance && !dep.targetProvenance) // trusted -> none, provenance -> none
+        || (dep.currentProvenance === 'trustedPublisher' && dep.targetProvenance === true) // trusted -> provenance
   }
   catch (e) {
     if (!forgiving)
@@ -442,6 +442,7 @@ export function updateTargetVersion(
     dep.targetVersion = dep.currentVersion
     dep.diff = 'error'
     dep.update = false
+    dep.provenanceDowngraded = false
   }
 }
 
